@@ -16,6 +16,7 @@
 #include "gps.h"
 #include "web.h"
 #include "console_cmd.h"
+#include "nmea_ble.h"
 
 static const char *TAG = "stratux";
 
@@ -33,6 +34,7 @@ void app_main(void)
     gdl90_out_init();            // CRC self-test + HDLC/CRC framer
     traffic_init();              // table + mutex
     modes_init();                // Mode-S CRC table + ICAO address filter
+    nmea_ble_init();             // BLE NMEA GATT server (no-op unless built with RADIO=both)
 
     // ADS-B receiver: M1421 or Pong, chosen by the m1421_en setting. They share the
     // same UART pins and are never connected together. A change needs a reboot.
@@ -58,6 +60,7 @@ void app_main(void)
 
     web_start();                 // esp_http_server + WS (M2)
     console_cmd_start();         // '$' WiFi/dest config channel on UART0
+    nmea_ble_start();            // BLE NMEA task
 
     ESP_LOGI(TAG, "stratux-esp32 up");
 }

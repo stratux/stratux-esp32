@@ -15,4 +15,5 @@ idf_component_register(
         net
         web
         console_cmd
+        nmea_ble
 )
