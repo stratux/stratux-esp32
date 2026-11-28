@@ -7,6 +7,7 @@ idf_component_register(
         esp_event
         common
         pong
+        m1421
         modes
         uat
         traffic
