@@ -6,6 +6,7 @@
 #include "traffic.h"
 #include "uat_decode.h"
 #include "uat_uplink.h"
+#include "uplink_relay.h"
 
 static const char *TAG = "uat";
 
@@ -45,11 +46,17 @@ void uat_decode_frame(const pong_frame_t *f)
         return;
 
     if (f->kind == PONG_LINE_UAT_UP) {
-        // Tallied into the per-product FIS-B breakdown for the web UI (M2).
-        // TODO(M5): full uplink handling — FIS-B products (wxstore) or 0x07
-        // passthrough relay.
+        // Tallied into the per-product FIS-B breakdown for the web UI (M2), and
+        // relayed unmodified to EFBs as GDL90 0x07 (M5a; Stratux relayMessage).
+        // Embedded FIS-B decode (wxstore) is still M5b.
         g_status.uat_uplink_msgs++;
         uat_uplink_tally(f, esp_timer_get_time() / 1000);
+
+        uint8_t up[UPLINK_RELAY_BYTES];
+        if (uat_hex_to_bytes(f->hex, f->hex_len, up, sizeof(up)) == UPLINK_RELAY_BYTES) {
+            if (!uplink_relay_push(up))
+                ESP_LOGW(TAG, "uplink relay queue full, frame dropped");
+        }
         return;
     }
 

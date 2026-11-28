@@ -9,6 +9,7 @@
 #include "stratux_status.h"
 #include "settings.h"
 #include "gps.h"
+#include "uplink_relay.h"
 
 static const char *TAG = "gdl90";
 
@@ -73,6 +74,7 @@ void gdl90_out_init(void)
         return;
     }
     s_crc_ok = true;
+    uplink_relay_init();
     ESP_LOGI(TAG, "CRC self-test ok: 0xBEEF (GDL90 ICD §2.2.4 variant)");
 }
 
@@ -331,6 +333,19 @@ static size_t build_ownship_geo_alt(uint8_t *p, const gps_ownship_t *own)
 // report all positioned entries each cycle.
 static traffic_info_t s_snap[TRAFFIC_TABLE_MAX];
 
+// Uplink Data (0x07): ID, 3-byte time of reception (optional per the ICD;
+// Stratux sends zeros, as do we), then the 432-byte uplink frame verbatim.
+// Static: too large for the 4 KB emit-task stack.
+static uint8_t s_uplink[1 + 3 + UPLINK_RELAY_BYTES];
+
+static size_t build_uplink_msg(uint8_t *p, const uint8_t *frame)
+{
+    p[0] = GDL90_MSG_UPLINK;
+    p[1] = p[2] = p[3] = 0;
+    memcpy(p + 4, frame, UPLINK_RELAY_BYTES);
+    return 4 + UPLINK_RELAY_BYTES;
+}
+
 void gdl90_emit_task(void *arg)
 {
     (void)arg;
@@ -346,6 +361,15 @@ void gdl90_emit_task(void *arg)
 
     for (;;) {
         TickType_t now = xTaskGetTickCount();
+
+        // Relay queued FIS-B uplinks as soon as they arrive (not tied to the
+        // 1 Hz cycle) so weather isn't delayed or dropped behind it.
+        static uint8_t up[UPLINK_RELAY_BYTES];   // off the 4 KB task stack
+        while (uplink_relay_pop(up)) {
+            size_t ulen = build_uplink_msg(s_uplink, up);
+            int uflen = gdl90_frame(s_uplink, ulen, frame, sizeof(frame));
+            if (uflen > 0) net_gdl90_send(frame, (size_t)uflen);
+        }
 
         // 1 Hz: heartbeat (0x00), Stratux status (0xCC), and one Traffic Report
         // (0x14) per positioned target.
@@ -393,10 +417,18 @@ void gdl90_emit_task(void *arg)
             // shows whether frames are decoding (es_msgs), populating the table,
             // and — critically — whether any EFB lease exists to unicast to.
             if (now - last_diag >= pdMS_TO_TICKS(5000)) {
-                ESP_LOGI(TAG, "emit: es_msgs=%lu table=%u positioned=%u assoc=%d leases=%d gps=%s",
+                uint32_t up_in, up_drop, up_out;
+                uplink_relay_stats(&up_in, &up_drop, &up_out);
+                uint32_t udp_ok, udp_fail;
+                int udp_errno;
+                net_send_stats(&udp_ok, &udp_fail, &udp_errno);
+                ESP_LOGI(TAG, "emit: es_msgs=%lu table=%u positioned=%u assoc=%d leases=%d gps=%s "
+                              "uplink in=%lu sent=%lu dropped=%lu udp ok=%lu fail=%lu errno=%d",
                          (unsigned long)g_status.es_msgs, (unsigned)n,
                          (unsigned)positioned, net_client_count(), net_lease_count(),
-                         own.valid ? "valid" : "invalid");
+                         own.valid ? "valid" : "invalid",
+                         (unsigned long)up_in, (unsigned long)up_out, (unsigned long)up_drop,
+                         (unsigned long)udp_ok, (unsigned long)udp_fail, udp_errno);
                 last_diag = now;
             }
 

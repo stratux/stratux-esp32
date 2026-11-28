@@ -1,3 +1,4 @@
+#include <errno.h>
 #include "net.h"
 #include <string.h>
 #include "freertos/FreeRTOS.h"
@@ -539,6 +540,9 @@ int net_lease_count(void)
     return collect_dest_ips(ips, MAX_DEST);
 }
 
+static volatile uint32_t s_send_ok, s_send_fail;
+static volatile int s_send_errno;
+
 void net_gdl90_send(const uint8_t *datagram, size_t len)
 {
     if (s_udp_sock < 0 || !datagram || !len) return;
@@ -552,7 +556,17 @@ void net_gdl90_send(const uint8_t *datagram, size_t len)
     dst.sin_port   = htons(GDL90_UDP_PORT);
     for (int i = 0; i < n; i++) {
         dst.sin_addr.s_addr = ips[i];
-        sendto(s_udp_sock, datagram, len, 0,
-               (struct sockaddr *)&dst, sizeof(dst));
+        if (sendto(s_udp_sock, datagram, len, 0,
+                   (struct sockaddr *)&dst, sizeof(dst)) < 0) {
+            s_send_fail++;
+            s_send_errno = errno;
+        } else {
+            s_send_ok++;
+        }
     }
+}
+
+void net_send_stats(uint32_t *ok, uint32_t *fail, int *last_errno)
+{
+    *ok = s_send_ok; *fail = s_send_fail; *last_errno = s_send_errno;
 }

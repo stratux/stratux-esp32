@@ -261,8 +261,9 @@ ring/liveness — `$` is not a Pong classifier), so the channel works in both.
   Per-lease unicast delivery already landed in M0.
 - **M3** GPS/ownship (0x0A/0x0B) — also supplies the time source ("UTC OK").
 - **M4** AHRS (0x65 sub-id 0x01 / Levil 0x4C).
-- **M5** UAT uplink: a) passthrough as GDL90 0x07; b) embedded FIS-B + `wxstore`
-  (needs the WROVER overlay).
+- **M5** UAT uplink: a) ✅ passthrough as GDL90 0x07 (`uat.c` → `common/uplink_relay`
+  queue → `gdl90_emit_task`; verified on-device: ForeFlight shows FIS-B text and NEXRAD from a bench transmitter);
+  b) embedded FIS-B + `wxstore` (needs the WROVER overlay).
 - **M6** Optional: Connext/BT variant, LoRa/OGN, OTA.
 
 ## Key references
