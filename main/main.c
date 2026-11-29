@@ -12,6 +12,7 @@
 #include "traffic.h"
 #include "modes.h"
 #include "pong.h"
+#include "m1421.h"
 #include "gps.h"
 #include "web.h"
 #include "console_cmd.h"
@@ -33,8 +34,21 @@ void app_main(void)
     traffic_init();              // table + mutex
     modes_init();                // Mode-S CRC table + ICAO address filter
 
+    // ADS-B receiver: M1421 or Pong, chosen by the m1421_en setting. They share the
+    // same UART pins and are never connected together. A change needs a reboot.
+    bool use_m1421 = g_settings.m1421_en;
+    if (use_m1421)
+        ESP_LOGI(TAG, "Using M1421 receiver");
+    else if (g_settings.pong_en)
+        ESP_LOGI(TAG, "Using Pong radio");
+    else
+        ESP_LOGW(TAG, "No ADS-B receiver enabled");
+
     // Worker tasks (Go goroutine -> FreeRTOS task; see AGENTS.md task map).
-    xTaskCreate(pong_rx_task,     "pong_rx",     4096, NULL, 10, NULL);
+    if (use_m1421)
+        xTaskCreate(m1421_rx_task,    "m1421_rx",    6144, NULL, 10, NULL);
+    else if (g_settings.pong_en)
+        xTaskCreate(pong_rx_task,     "pong_rx",     4096, NULL, 10, NULL);
     xTaskCreate(traffic_mgr_task, "traffic_mgr", 4096, NULL,  8, NULL);
     xTaskCreate(gdl90_emit_task,  "gdl90_emit",  4096, NULL,  9, NULL);
     if (g_settings.gps_en)
