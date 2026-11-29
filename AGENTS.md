@@ -40,6 +40,8 @@ primary build is the **WiFi** variant.
 idf.py -B build-wifi -D RADIO=wifi build
 idf.py -B build-wifi -p <PORT> -b 115200 flash monitor    # NOTE: 115200, not the default
 idf.py -B build-bt   -D RADIO=bt   build                  # M6 Connext/BT — placeholder only
+# ESP32-S3: separate sdkconfig so it doesn't clash with the ESP32 one (pin map: components/common/include/pins.h)
+idf.py -B build-s3 -D IDF_TARGET=esp32s3 -D SDKCONFIG=build-s3/sdkconfig -D RADIO=wifi build
 ```
 
 - **Always flash at `-b 115200`.** The TTGO T8's USB-serial bridge is unreliable
