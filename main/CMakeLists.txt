@@ -7,6 +7,7 @@ idf_component_register(
         esp_event
         common
         pong
+        m1421
         modes
         uat
         traffic
@@ -14,4 +15,5 @@ idf_component_register(
         net
         web
         console_cmd
+        nmea_ble
 )
