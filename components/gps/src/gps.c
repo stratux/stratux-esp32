@@ -170,7 +170,9 @@ static bool parse_rmc(const char *line, uint16_t *track_deg, uint16_t *speed_kt)
     buf[sizeof(buf) - 1] = '\0';
 
     int field = 0;
-    char *saveptr, *token = strtok_r(buf, ",", &saveptr);
+    // strsep, not strtok_r: a stationary receiver leaves the course field empty, and
+    // strtok_r would skip it and shift the date into the track field.
+    char *rest = buf, *token = strsep(&rest, ",");
 
     char status = 'V';
     char time_str[10] = "", date_str[10] = "";
@@ -192,7 +194,7 @@ static bool parse_rmc(const char *line, uint16_t *track_deg, uint16_t *speed_kt)
             date_str[9] = '\0';
         }
 
-        token = strtok_r(NULL, ",", &saveptr);
+        token = strsep(&rest, ",");
         field++;
     }
 
