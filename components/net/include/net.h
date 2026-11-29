@@ -43,3 +43,7 @@ int net_lease_count(void);
 // We do NOT broadcast: 802.11 sends broadcast/multicast at the lowest basic
 // rate, buffered until DTIM, so power-saving EFB tablets drop them.
 void net_gdl90_send(const uint8_t *datagram, size_t len);
+
+// Lifetime sendto() results for GDL90 datagrams (per destination), and the last
+// errno on failure (e.g. ENOMEM when WiFi/lwip buffers are exhausted).
+void net_send_stats(uint32_t *ok, uint32_t *fail, int *last_errno);

@@ -8,6 +8,7 @@ idf_component_register(
     SRCS
         "src/stratux_status.c"
         "src/settings.c"
+        "src/uplink_relay.c"
     INCLUDE_DIRS "include"
-    REQUIRES nvs_flash
+    REQUIRES nvs_flash freertos
 )
